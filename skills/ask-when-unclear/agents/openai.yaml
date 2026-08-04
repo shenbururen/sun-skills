@@ -1,0 +1,4 @@
+interface:
+  display_name: "有问题就问"
+  short_description: "在关键信息不明确时，优先使用封闭式问题快速消除歧义"
+  default_prompt: "使用 $ask-when-unclear 识别当前任务中的关键歧义并提出最少的澄清问题。"
