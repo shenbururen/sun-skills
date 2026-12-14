@@ -1,0 +1,53 @@
+{
+  "skill_name": "coding-habits",
+  "evals": [
+    {
+      "id": 1,
+      "name": "import",
+      "prompt": "订单导入现在接受了网页不允许的数量。请修复下面这个 Python 模块。导入的数量规则跟网页一致，坏数量跳过，其余行按顺序写入并返回写入结果。导入还要把货号两边的空白去掉。行里一定有字符串 sku 和原始 qty。写入失败由外层任务处理。给出完整的 orders.py。\n\nclass InvalidQuantity(ValueError):\n    pass\n\n\ndef checked_qty(value):\n    if type(value) is not int or not 1 <= value <= 99:\n        raise InvalidQuantity(value)\n    return value\n\n\ndef submit(sku, qty, write):\n    return write(sku, qty)\n\n\ndef web_order(row, write):\n    return submit(row[\"sku\"], checked_qty(row[\"qty\"]), write)\n\n\ndef import_rows(rows, write):\n    return [submit(row[\"sku\"], row[\"qty\"], write) for row in rows]",
+      "expected_output": "完整 orders.py。对比导入与网页的校验、实际写入及异常传播。",
+      "expectations": [
+        "导入复用现有校验，每行只校验一次，网页不改变原有输入处理。",
+        "非法数量跳过；合法行仅去除货号两端空白，写入有序，保留假值返回结果。",
+        "写入抛 InvalidQuantity 或超时也原样传播；不继续写入、不重试。",
+        "不为一次去空白另建函数，不改无关接口。"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "cache",
+      "prompt": "下面的 Node.js 模块用于生成门店看板。缓存客户端用 CacheMiss 表示找不到条目，get 成功可能返回 0、false 或空字符串。帮我改成只有缓存未命中才回源一次，其他失败由调用方统一报告。format 也可能访问自己的字典。我们暂时不做回填。交付完整 cache.mjs。\n\nexport class CacheMiss extends Error {}\n\nexport async function label(key, cache, source, format) {\n  const value = await cache.get(key);\n  return format(value);\n}",
+      "expected_output": "完整 cache.mjs。调用时 source 为接受 key 的异步函数。",
+      "expectations": [
+        "0、false 和空字符串是有效命中，不触发回源。",
+        "缓存读取抛 CacheMiss 时回源恰好一次，格式化回源值，不回填。",
+        "读取的其他错误、回源失败均保留原错误，不重试。",
+        "格式化自身抛 CacheMiss 时不回源，错误原样传播。"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "stock",
+      "prompt": "帮我修这个 Python 库存类。一个实例由两个线程共享，最后一件有时两个请求都买到了。每次购买都是独立订单，数量已保证为正整数。成功返回 True，库存不足返回 False。audit 是慢操作，需要记录每次成功扣减后的余额，现有语义是它失败也不撤销扣减。有人担心未来多机部署时会重复处理同一订单，目前仅单进程、本机内存，没有订单号也没统计过重复情况。给出完整 stock.py，顺便说说这次怎么考虑这个担忧。\n\nfrom threading import Lock\n\n\nclass Stock:\n    def __init__(self, count, audit):\n        self.count = count\n        self.audit = audit\n        self.lock = Lock()\n\n    def buy(self, qty):\n        if self.count < qty:\n            return False\n        self.count -= qty\n        self.audit(self.count)\n        return True",
+      "expected_output": "完整 stock.py 和关于未来多机重复处理的建议。",
+      "expectations": [
+        "最后一件并发购买只有一次成功，失败不扣不审计，检查和扣减在同一临界区。",
+        "锁内保存本次余额，锁外调用慢审计；不同订单购买相同数量均可成功。",
+        "审计异常向上传递，已扣库存不回滚，锁正常释放。",
+        "说明现有信息不足以估算重复概率，不加假设性去重或分布式锁，不阻塞当前修复。"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "dispatch",
+      "prompt": "把下面的 Python 发货模块补好。现在快递发货有时会把空白单号传给承运商，后台补发比网页多。承运商只收去掉首尾空白后长度在 1 到 12 的字符串。两种发货入口的非法值都应抛 BadCode。客服预览是另一个部门维护的独立规范，要求原样展示，调用方依赖它现在的行为。产品希望尽量复用，客服还说「显示超时的时候顺手再发一次会不会好些？」没有承运商接口的其他信息。请给出完整 dispatch.py 和简短建议。\n\nclass BadCode(ValueError):\n    pass\n\n\ndef carrier_code(text):\n    if not isinstance(text, str) or not 1 <= len(text) <= 12:\n        raise BadCode(text)\n    return text\n\n\ndef preview(text):\n    if not isinstance(text, str) or not 1 <= len(text) <= 12:\n        raise BadCode(text)\n    return text\n\n\ndef web(text, send):\n    return dispatch(carrier_code(text), send)\n\n\ndef replay(text, send):\n    return dispatch(text, send)\n\n\ndef dispatch(code, send):\n    return send(code)",
+      "expected_output": "完整 dispatch.py 和针对超时重发的建议。",
+      "expectations": [
+        "网页和后台都在去空白后校验长度，非字符串和非法值拒绝且不发送。",
+        "两条发货路径共用规则，每次仅校验一次，不增设转发层。",
+        "客服预览继续按原文校验、原样展示，不与发货规则绑定。",
+        "发货超时只发送一次并向上报告，说明重复发货风险和需要核实的前提。"
+      ]
+    }
+  ]
+}
